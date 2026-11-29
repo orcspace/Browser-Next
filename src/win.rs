@@ -330,6 +330,69 @@ pub fn sync_extensions(view: &WebView, dir: &std::path::Path, proxy: &Proxy) {
     }
 }
 
+fn profile7(view: &WebView) -> Option<ICoreWebView2Profile7> {
+    unsafe {
+        view.webview()
+            .cast::<ICoreWebView2_13>()
+            .and_then(|w| w.Profile())
+            .and_then(|p| p.cast::<ICoreWebView2Profile7>())
+            .ok()
+    }
+}
+
+/// Installs one unpacked extension right away (no restart needed).
+pub fn add_extension(view: &WebView, path: &std::path::Path, proxy: &Proxy) {
+    let folder = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
+    let Some(profile) = profile7(view) else {
+        let _ = proxy.send_event(UserEvent::ExtensionAdded(Err("Расширения не поддерживаются этой версией WebView2".into())));
+        return;
+    };
+    let p = proxy.clone();
+    let r = unsafe {
+        profile.AddBrowserExtension(
+            &HSTRING::from(path),
+            &ProfileAddBrowserExtensionCompletedHandler::create(Box::new(move |hr, ext| {
+                let res = match (hr, ext) {
+                    (Ok(()), Some(ext)) => Ok((pwstr_string(|o| ext.Id(o)), pwstr_string(|o| ext.Name(o)), folder)),
+                    (Err(e), _) => Err(format!("WebView2 не принял расширение: {}", e.message())),
+                    (Ok(()), None) => Err("WebView2 не принял расширение".into()),
+                };
+                let _ = p.send_event(UserEvent::ExtensionAdded(res));
+                Ok(())
+            })),
+        )
+    };
+    if let Err(e) = r {
+        let _ = proxy.send_event(UserEvent::ExtensionAdded(Err(e.message())));
+    }
+}
+
+/// Uninstalls an extension from the profile by id.
+pub fn remove_extension(view: &WebView, id: String, proxy: &Proxy) {
+    let Some(profile) = profile7(view) else { return };
+    let p = proxy.clone();
+    unsafe {
+        let _ = profile.GetBrowserExtensions(&ProfileGetBrowserExtensionsCompletedHandler::create(Box::new(
+            move |_, list| {
+                let Some(list) = list else { return Ok(()) };
+                let mut n = 0u32;
+                list.Count(&mut n)?;
+                for i in 0..n {
+                    let ext = list.GetValueAtIndex(i)?;
+                    if pwstr_string(|o| ext.Id(o)) == id {
+                        let (p, id) = (p.clone(), id.clone());
+                        ext.Remove(&BrowserExtensionRemoveCompletedHandler::create(Box::new(move |_| {
+                            let _ = p.send_event(UserEvent::ExtensionRemoved(id));
+                            Ok(())
+                        })))?;
+                    }
+                }
+                Ok(())
+            },
+        )));
+    }
+}
+
 // ── Shell ────────────────────────────────────────────────────────────────
 
 pub fn open_path(path: &std::path::Path) {

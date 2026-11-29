@@ -5,6 +5,7 @@
 #[cfg(windows)]
 mod app;
 mod config;
+mod extensions;
 mod keys;
 mod mods;
 mod search;
@@ -29,6 +30,9 @@ pub enum UserEvent {
     Suggest(u64, Vec<String>),
     /// Installed extensions: (id, name, folder).
     Extensions(Vec<(String, String, String)>),
+    /// Result of installing an extension: (id, name, folder) or an error.
+    ExtensionAdded(Result<(String, String, String), String>),
+    ExtensionRemoved(String),
     /// A download finished: file path (if known) and success.
     Downloaded(Option<std::path::PathBuf>, bool),
     /// URLs handed over by a second launch (e.g. links from other apps).

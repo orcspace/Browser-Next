@@ -347,6 +347,20 @@ impl App {
                 self.extensions = list;
                 self.push_meta();
             }
+            UserEvent::ExtensionAdded(res) => match res {
+                Ok((id, name, folder)) => {
+                    self.toast(&format!("Расширение «{name}» установлено"));
+                    self.extensions.retain(|(i, _, _)| *i != id);
+                    self.extensions.push((id, name, folder));
+                    self.push_meta();
+                }
+                Err(e) => self.toast(&e),
+            },
+            UserEvent::ExtensionRemoved(id) => {
+                self.extensions.retain(|(i, _, _)| *i != id);
+                self.toast("Расширение удалено");
+                self.push_meta();
+            }
             UserEvent::Downloaded(path, ok) => {
                 let name = path.as_ref().and_then(|p| p.file_name()).map(|n| n.to_string_lossy().into_owned());
                 match (ok, name) {
@@ -473,6 +487,29 @@ impl App {
                 if let Some(dir) = d.pick_folder() {
                     let v = Value::String(dir.to_string_lossy().into_owned());
                     self.edit_config(|e| e.set("general", "downloads_dir", &v));
+                }
+            }
+            Msg::InstallExtension { from } => {
+                if !self.cfg.extensions.enabled {
+                    self.toast("Сначала включите расширения и перезапустите браузер");
+                    return;
+                }
+                let d = rfd::FileDialog::new();
+                let picked = if from == "folder" {
+                    d.set_title("Папка распакованного расширения (с manifest.json)").pick_folder()
+                } else {
+                    d.set_title("Файл расширения").add_filter("Расширение Chrome", &["crx", "zip"]).pick_file()
+                };
+                let Some(src) = picked else { return };
+                match crate::extensions::import(&src, &self.paths.extensions) {
+                    Ok(dir) => win::add_extension(&self.ui, &dir, &self.proxy),
+                    Err(e) => self.toast(&e),
+                }
+            }
+            Msg::RemoveExtension { id, folder } => {
+                win::remove_extension(&self.ui, id, &self.proxy);
+                if let Err(e) = crate::extensions::delete(&self.paths.extensions, &folder) {
+                    self.toast(&format!("Папку не удалось удалить: {e}"));
                 }
             }
             Msg::OpenPath { what } => {
@@ -1094,6 +1131,8 @@ enum Msg {
     Engines { engines: Vec<Engine> },
     PickDataDir,
     PickDownloadsDir,
+    InstallExtension { from: String },
+    RemoveExtension { id: String, folder: String },
     OpenPath { what: String },
     ReloadConfig,
     ClearHistory,

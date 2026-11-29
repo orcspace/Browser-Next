@@ -560,13 +560,19 @@ function pageHtml(p, c) {
       const rows = (m.extensions || []).map((x) => {
         const pg = pages.find((p) => p.folder === x.folder) || {};
         const btns = [pg.popup && `<button class="btn" data-ext="${esc(x.id)}" data-page="${esc(pg.popup)}">Меню</button>`,
-                      pg.options && `<button class="btn" data-ext="${esc(x.id)}" data-page="${esc(pg.options)}">Настройки</button>`].filter(Boolean).join("");
-        return field(x.name, esc(x.folder), btns);
+                      pg.options && `<button class="btn" data-ext="${esc(x.id)}" data-page="${esc(pg.options)}">Настройки</button>`,
+                      `<button class="icon" data-ext-remove="${esc(x.id)}" data-folder="${esc(x.folder)}" title="Удалить">${svg("trash")}</button>`].filter(Boolean).join("");
+        return field(x.name, esc(x.folder), `<div class="btns">${btns}</div>`);
       }).join("");
       return `<h3>Расширения</h3>
-      ${field("Расширения включены", "Распакованные расширения Chrome/Edge из папки «extensions». Изменения — после перезапуска.", sw(c.extensions.enabled, 'data-toggle="extensions.enabled"'))}
-      <div class="btns" style="margin:12px 0 16px"><button class="btn" data-open="extensions">Открыть папку расширений</button><button class="btn" data-cmd="restart">Перезапустить</button></div>
-      <div class="card">${rows || field("Нет установленных расширений", "Распакуйте расширение (папка с manifest.json) в папку «extensions». Папки, начинающиеся с «_», пропускаются.", "")}</div>`;
+      ${field("Расширения включены", "Расширения Chrome/Edge. Включение и выключение — после перезапуска.", sw(c.extensions.enabled, 'data-toggle="extensions.enabled"'))}
+      <div class="btns" style="margin:16px 0">
+        <button class="btn primary" data-install="file">Загрузить из файла (.crx / .zip)…</button>
+        <button class="btn" data-install="folder">Загрузить папку…</button>
+        <button class="btn" data-open="extensions">Открыть папку расширений</button>
+      </div>
+      <div class="card">${rows || field("Нет установленных расширений", "Скачайте .crx (например, через сайт-загрузчик из Chrome Web Store) или распакованную папку с manifest.json и нажмите «Загрузить».", "")}</div>
+      <p>У WebView2 нет панели расширений: «Меню» и «Настройки» расширения открываются во вкладке. Папки в «extensions», начинающиеся с «_», пропускаются.</p>`;
     }
     case "perf": return `<h3>Производительность</h3>
       ${field("Заморозка фоновых вкладок", "секунд, 0 — никогда", `<input type="number" min="0" value="${pf.suspend_after_secs}" data-set="performance.suspend_after_secs" data-num>`)}
@@ -627,6 +633,8 @@ $("#settings").addEventListener("click", (e) => {
   if (t.dataset.delEngine) { const list = engines().filter((_, i) => i !== +t.dataset.delEngine); return send("engines", { engines: list }); }
   if (t.dataset.defaultBrowser) return send("default_browser", { on: t.dataset.defaultBrowser === "1" });
   if (t.dataset.ext) return send("open_extension", { id: t.dataset.ext, page: t.dataset.page });
+  if (t.dataset.install) return send("install_extension", { from: t.dataset.install });
+  if (t.dataset.extRemove) return send("remove_extension", { id: t.dataset.extRemove, folder: t.dataset.folder });
   if (t.id === "add-engine") return engineDialog();
   if (t.dataset.accent) return set("appearance", "accent", t.dataset.accent);
   if (t.dataset.resetDownloads != null) return set("general", "downloads_dir", "");
