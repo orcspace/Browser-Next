@@ -149,7 +149,13 @@ pub fn run(app_dir: PathBuf, pipe: String, urls: Vec<String>) {
     win::prepare_child(&ui);
 
     let keymap = Rc::new(RefCell::new(Keymap::from_config(&cfg.keys)));
+    // Windows' own TLS (SChannel) with the system certificate store.
+    let tls = ureq::tls::TlsConfig::builder()
+        .provider(ureq::tls::TlsProvider::NativeTls)
+        .root_certs(ureq::tls::RootCerts::PlatformVerifier)
+        .build();
     let http: ureq::Agent = ureq::Agent::config_builder()
+        .tls_config(tls)
         .timeout_global(Some(Duration::from_secs(4)))
         .user_agent("QBrowser")
         .build()
@@ -923,13 +929,17 @@ impl App {
         let url = e.suggest.replace("%s", &search::encode(q.trim()));
         let (agent, proxy) = (self.http.clone(), self.proxy.clone());
         std::thread::spawn(move || {
-            let items = agent
-                .get(&url)
-                .call()
-                .ok()
-                .and_then(|mut r| r.body_mut().read_to_string().ok())
-                .map(|s| search::parse_suggestions(&s))
-                .unwrap_or_default();
+            // A failure here must never take the browser down: no suggestions instead.
+            let items = std::panic::catch_unwind(std::panic::AssertUnwindSafe(move || {
+                agent
+                    .get(&url)
+                    .call()
+                    .ok()
+                    .and_then(|mut r| r.body_mut().read_to_string().ok())
+                    .map(|s| search::parse_suggestions(&s))
+                    .unwrap_or_default()
+            }))
+            .unwrap_or_default();
             let _ = proxy.send_event(UserEvent::Suggest(seq, items));
         });
     }

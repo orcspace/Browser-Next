@@ -67,11 +67,32 @@ fn main() {
     let urls: Vec<String> = args.into_iter().filter(|a| !a.starts_with("--")).collect();
 
     let app_dir = store::Paths::app_dir();
+    install_crash_log(app_dir.join("qbrowser-crash.log"));
     let pipe = win::pipe_name(&app_dir);
     if !restart && win::forward_to_running(&pipe, &urls) {
         return;
     }
     app::run(app_dir, pipe, urls);
+}
+
+/// The app has no console, so panics are appended to a log next to the exe.
+#[cfg(windows)]
+fn install_crash_log(path: std::path::PathBuf) {
+    let default = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |info| {
+        use std::io::Write;
+        let thread = std::thread::current().name().unwrap_or("?").to_string();
+        if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(&path) {
+            let _ = writeln!(
+                f,
+                "[{}] QBrowser {} panic in thread '{thread}': {info}\n{}\n",
+                store::now(),
+                env!("CARGO_PKG_VERSION"),
+                std::backtrace::Backtrace::force_capture()
+            );
+        }
+        default(info);
+    }));
 }
 
 #[cfg(not(windows))]

@@ -37,7 +37,7 @@ windows = { version = "0.62", features = [
 ] }
 windows-core = "0.62"
 rfd = { version = "0.15", default-features = false }
-ureq = { version = "3", default-features = false, features = ["native-tls"] }
+ureq = { version = "3", default-features = false, features = ["native-tls-no-default"] }
 base64 = "0.22"
 
 [build-dependencies]
@@ -47,6 +47,5 @@ winresource = "0.1"
 opt-level = 3
 lto = "fat"
 codegen-units = 1
-panic = "abort"
 strip = true
 debug = false
