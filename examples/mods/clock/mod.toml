@@ -1,0 +1,9 @@
+name = "Clock"
+description = "Часы в нижней панели и команда «Скопировать адрес»"
+version = "1.0"
+
+[[preferences]]
+key = "seconds"
+label = "Показывать секунды"
+type = "checkbox"
+default = false

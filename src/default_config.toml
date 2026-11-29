@@ -1,0 +1,130 @@
+# ─────────────────────────────────────────────────────────────
+#  QBrowser — единый конфиг. Лежит рядом с QBrowser.exe.
+#  Всё, что здесь не указано, берётся по умолчанию.
+#  Изменения применяются кнопкой «Перечитать конфиг» в настройках (Ctrl+,);
+#  data_dir и [performance] — после перезапуска.
+# ─────────────────────────────────────────────────────────────
+
+[general]
+# Папка с данными: история, сессия, кэш, cookies, данные сайтов.
+# Относительный путь считается от папки с QBrowser.exe.
+data_dir = "data"
+# Восстанавливать вкладки при запуске.
+restore_session = true
+# Папка загрузок. Пусто = системная папка «Загрузки».
+downloads_dir = ""
+# Свой User-Agent. Пусто = по умолчанию.
+user_agent = ""
+
+[appearance]
+# Тема: "transparent" — прозрачная (размытие того, что под окном)
+#       "dark"        — тёмная, сплошной фон
+style = "transparent"
+# Эффект прозрачной темы: "acrylic" (сильное размытие, как в Zen) | "mica" | "tabbed"
+backdrop = "acrylic"
+# Цвет фона. В прозрачной теме — оттенок поверх размытия.
+background = "#121212"
+# Непрозрачность оттенка в прозрачной теме (0.0 — 1.0).
+opacity = 0.45
+# Акцентный цвет (выделение в поиске, активные элементы).
+accent = "#5e8f4e"
+# Цветовая схема сайтов: "dark" | "light" | "auto"
+site_theme = "dark"
+sidebar_width = 240
+# Отступ вокруг страницы и радиус её углов (px).
+content_margin = 8
+corner_radius = 10
+# Пусто = системный шрифт.
+font = ""
+
+[search]
+# Ключевое слово поисковика по умолчанию (из списка ниже).
+default = "g"
+# Подсказки поисковика при вводе.
+suggestions = true
+
+# Поисковики. В поиске (Ctrl+T) введите ключевое слово и пробел,
+# например:  "y котики"  → сразу поиск на YouTube.
+# %s заменяется на запрос.
+[[search.engines]]
+name = "Google"
+keyword = "g"
+url = "https://www.google.com/search?q=%s"
+suggest = "https://suggestqueries.google.com/complete/search?client=firefox&q=%s"
+
+[[search.engines]]
+name = "YouTube"
+keyword = "y"
+url = "https://www.youtube.com/results?search_query=%s"
+suggest = "https://suggestqueries.google.com/complete/search?client=firefox&ds=yt&q=%s"
+
+[[search.engines]]
+name = "Wikipedia"
+keyword = "w"
+url = "https://ru.wikipedia.org/w/index.php?search=%s"
+suggest = ""
+
+[[search.engines]]
+name = "GitHub"
+keyword = "gh"
+url = "https://github.com/search?q=%s"
+suggest = ""
+
+[[search.engines]]
+name = "DuckDuckGo"
+keyword = "d"
+url = "https://duckduckgo.com/?q=%s"
+suggest = "https://duckduckgo.com/ac/?type=list&q=%s"
+
+[performance]
+# Фоновую вкладку «замораживать» через N секунд (0 = никогда).
+suspend_after_secs = 300
+# Полностью выгружать фоновую вкладку из памяти через N секунд (0 = никогда).
+unload_after_secs = 1800
+# Сколько записей истории хранить.
+max_history = 5000
+# Дополнительные аргументы движка WebView2 (для опытных).
+extra_browser_args = ""
+# Разрешить инструменты разработчика (F12).
+devtools = true
+
+[extensions]
+# Расширения Chrome/Edge (распакованные) из папки "extensions" рядом с exe.
+enabled = true
+
+[mods]
+# Моды из папки "mods" рядом с exe: меняют интерфейс и сайты как угодно.
+# См. docs/MODS.md
+enabled = true
+# Отключённые моды (имена папок).
+disabled = []
+
+# Настройки модов: "папка_мода.ключ" = значение (меняются и в окне настроек).
+[mod_prefs]
+
+# Горячие клавиши: действие = "Ctrl+Shift+Alt+Клавиша"
+[keys]
+new_tab = "Ctrl+T"
+open_location = "Ctrl+L"
+close_tab = "Ctrl+W"
+reopen_tab = "Ctrl+Shift+T"
+next_tab = "Ctrl+Tab"
+prev_tab = "Ctrl+Shift+Tab"
+pin_tab = "Ctrl+D"
+toggle_sidebar = "Ctrl+Alt+B"
+command_palette = "Ctrl+Shift+P"
+settings = "Ctrl+Comma"
+devtools = "F12"
+fullscreen = "F11"
+reload = "F5"
+back = "Alt+Left"
+forward = "Alt+Right"
+tab_1 = "Ctrl+1"
+tab_2 = "Ctrl+2"
+tab_3 = "Ctrl+3"
+tab_4 = "Ctrl+4"
+tab_5 = "Ctrl+5"
+tab_6 = "Ctrl+6"
+tab_7 = "Ctrl+7"
+tab_8 = "Ctrl+8"
+tab_last = "Ctrl+9"

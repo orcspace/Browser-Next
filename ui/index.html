@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>QBrowser</title>
+<link rel="stylesheet" href="app.css">
+<link id="mods-css" rel="stylesheet" href="mods.css">
+</head>
+<body>
+<div id="app">
+  <aside id="sidebar">
+    <header id="toolbar" data-drag>
+      <div id="window-controls">
+        <button class="wc close" data-win="close" title="Закрыть"></button>
+        <button class="wc min" data-win="minimize" title="Свернуть"></button>
+        <button class="wc max" data-win="maximize" title="Развернуть"></button>
+      </div>
+      <div class="spacer" data-drag></div>
+      <div id="nav-buttons">
+        <button class="icon" id="btn-back" title="Назад (Alt+←)" data-icon="arrowLeft"></button>
+        <button class="icon" id="btn-forward" title="Вперёд (Alt+→)" data-icon="arrowRight"></button>
+        <button class="icon" id="btn-reload" title="Обновить (F5)" data-icon="rotate"></button>
+      </div>
+    </header>
+
+    <div id="urlbar" title="Ctrl+L">
+      <span id="url-text"></span>
+      <span id="url-secure"></span>
+    </div>
+
+    <section id="pinned"></section>
+
+    <button id="new-tab" class="row"><span class="ico" data-icon="plus"></span><span class="label">Новая вкладка</span></button>
+    <section id="tabs"></section>
+    <div class="spacer" id="sidebar-fill" data-drag></div>
+
+    <footer id="bottombar">
+      <button class="icon" id="btn-settings" title="Настройки (Ctrl+,)" data-icon="settings"></button>
+      <button class="icon" id="btn-extensions" title="Расширения" data-icon="puzzle"></button>
+      <div id="mod-buttons"></div>
+      <div class="spacer" data-drag></div>
+      <button class="icon" id="btn-collapse" title="Свернуть панель (Ctrl+Alt+B)" data-icon="panelLeft"></button>
+    </footer>
+  </aside>
+
+  <main id="content">
+    <img id="snapshot" alt="">
+    <div id="empty">
+      <div class="logo" data-icon="earth"></div>
+      <p><kbd>Ctrl</kbd> + <kbd>T</kbd> — поиск или адрес</p>
+    </div>
+  </main>
+</div>
+
+<div id="overlay" hidden>
+  <div id="palette" class="panel" hidden>
+    <div id="p-bar">
+      <span class="ico" data-icon="search"></span>
+      <span id="p-engine" hidden></span>
+      <input id="p-input" spellcheck="false" autocomplete="off" placeholder="Поиск или адрес">
+    </div>
+    <div id="p-results"></div>
+  </div>
+  <div id="settings" class="panel" hidden></div>
+</div>
+
+<div id="menu" class="panel" hidden></div>
+<div id="toast"></div>
+<div id="edges">
+  <div data-edge="n"></div><div data-edge="s"></div><div data-edge="e"></div><div data-edge="w"></div>
+  <div data-edge="nw"></div><div data-edge="ne"></div><div data-edge="sw"></div><div data-edge="se"></div>
+</div>
+
+<script src="app.js"></script>
+<script src="mods.js"></script>
+</body>
+</html>

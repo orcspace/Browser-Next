@@ -1,0 +1,22 @@
+name = "Compact Tabs"
+description = "Плотный список вкладок и настраиваемые плитки"
+version = "1.0"
+
+[[preferences]]
+key = "height"
+label = "Высота вкладки (px)"
+type = "number"
+default = 28
+
+[[preferences]]
+key = "hide_urlbar"
+label = "Скрыть адресную строку"
+type = "checkbox"
+default = false
+
+[[preferences]]
+key = "tiles"
+label = "Плиток в ряд"
+type = "select"
+options = ["2", "3", "4"]
+default = "3"

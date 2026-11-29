@@ -1,0 +1,5 @@
+ytd-reel-shelf-renderer,
+ytd-rich-shelf-renderer[is-shorts],
+a[title="Shorts"],
+.ytp-endscreen-content,
+.ytp-ce-element { display: none !important; }

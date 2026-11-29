@@ -1,0 +1,4 @@
+name = "YouTube Clean"
+description = "Скрывает Shorts и рекомендации в конце видео"
+version = "1.0"
+matches = ["https://www.youtube.com/*"]

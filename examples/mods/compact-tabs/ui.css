@@ -1,0 +1,6 @@
+/* Preferences arrive as --mod-<mod>-<key> variables and data-mod-<mod>-<key> attributes. */
+.row.tab { height: calc(var(--mod-compact-tabs-height, 28) * 1px); }
+html[data-mod-compact-tabs-hide-urlbar="true"] #urlbar { display: none; }
+html[data-mod-compact-tabs-tiles="2"] #pinned { grid-template-columns: repeat(2, 1fr); }
+html[data-mod-compact-tabs-tiles="3"] #pinned { grid-template-columns: repeat(3, 1fr); }
+html[data-mod-compact-tabs-tiles="4"] #pinned { grid-template-columns: repeat(4, 1fr); }
