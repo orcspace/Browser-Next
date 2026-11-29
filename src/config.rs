@@ -26,6 +26,7 @@ pub struct General {
     pub data_dir: String,
     pub restore_session: bool,
     pub downloads_dir: String,
+    pub ask_download: bool,
     pub user_agent: String,
 }
 
@@ -37,6 +38,7 @@ pub struct Appearance {
     pub background: String,
     pub opacity: f64,
     pub accent: String,
+    pub window_controls: String,
     pub site_theme: String,
     pub sidebar_width: u32,
     pub content_margin: u32,
@@ -119,6 +121,7 @@ impl Default for General {
             data_dir: "data".into(),
             restore_session: true,
             downloads_dir: String::new(),
+            ask_download: false,
             user_agent: String::new(),
         }
     }
@@ -132,6 +135,7 @@ impl Default for Appearance {
             background: "#121212".into(),
             opacity: 0.45,
             accent: "#5e8f4e".into(),
+            window_controls: "mac".into(),
             site_theme: "dark".into(),
             sidebar_width: 240,
             content_margin: 8,

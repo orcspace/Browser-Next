@@ -149,14 +149,6 @@ pub fn suspend(view: &WebView) {
     }
 }
 
-pub fn set_downloads_dir(view: &WebView, dir: &str) {
-    unsafe {
-        if let Ok(profile) = view.webview().cast::<ICoreWebView2_13>().and_then(|w| w.Profile()) {
-            let _ = profile.SetDefaultDownloadFolderPath(&HSTRING::from(dir));
-        }
-    }
-}
-
 /// JPEG snapshot of a page, posted back as a `data:` URL (empty on failure).
 pub fn capture(view: &WebView, proxy: &Proxy) {
     let p = proxy.clone();

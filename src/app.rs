@@ -35,7 +35,8 @@ const MAINTENANCE: Duration = Duration::from_secs(20);
 /// Engine switches that turn off WebView2 services a minimal browser does not need.
 const LEAN_ARGS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection,\
 msEdgeShoppingUI,msEdgeCollections,msEdgeTranslate,Translate,OptimizationHints,\
-AutofillServerCommunication,MediaRouter,DialMediaRouteProvider,InterestFeedContentSuggestions \
+AutofillServerCommunication,MediaRouter,DialMediaRouteProvider,InterestFeedContentSuggestions,\
+SpareRendererForSitePerProcess,PrivacySandboxSettings4,Prerender2 \
 --disable-background-networking --disable-domain-reliability --disable-breakpad \
 --disable-sync --no-pings --no-first-run --no-default-browser-check";
 
@@ -89,11 +90,14 @@ struct App {
     content: (f64, f64, f64, f64, f64),
     extensions: Vec<(String, String, String)>,
     session_dirty: bool,
+    /// Download folder and "ask every time", shared with the download handlers.
+    downloads: Rc<RefCell<DownloadPrefs>>,
     /// Applied window effect and whether Windows accepted it.
     backdrop: Option<(String, bool)>,
     args: String,
     http: ureq::Agent,
     quitting: bool,
+    shown: bool,
 }
 
 pub fn run(app_dir: PathBuf, pipe: String, urls: Vec<String>) {
@@ -173,17 +177,18 @@ pub fn run(app_dir: PathBuf, pipe: String, urls: Vec<String>) {
         content: (0.0, 0.0, 0.0, 0.0, 0.0),
         extensions: Vec::new(),
         session_dirty: false,
+        downloads: Rc::default(),
         backdrop: None,
         args,
         http,
         quitting: false,
+        shown: false,
     };
+    app.apply_downloads();
     app.apply_backdrop();
-    if app.cfg.extensions.enabled {
-        win::sync_extensions(&app.ui, &app.paths.extensions, &app.proxy);
-    }
     app.restore(session, urls);
-    window.set_visible(true);
+    // The window appears once the interface has painted (see Msg::Ready),
+    // with a fallback in case the interface never reports in.
 
     event_loop.run(move |event, _, flow| {
         if app.quitting {
@@ -192,9 +197,10 @@ pub fn run(app_dir: PathBuf, pipe: String, urls: Vec<String>) {
         }
         match event {
             Event::NewEvents(StartCause::Init) => {
-                *flow = ControlFlow::WaitUntil(Instant::now() + MAINTENANCE);
+                *flow = ControlFlow::WaitUntil(Instant::now() + Duration::from_secs(3));
             }
             Event::NewEvents(StartCause::ResumeTimeReached { .. }) => {
+                app.show();
                 app.maintenance();
                 *flow = ControlFlow::WaitUntil(Instant::now() + MAINTENANCE);
             }
@@ -341,6 +347,14 @@ impl App {
                 self.extensions = list;
                 self.push_meta();
             }
+            UserEvent::Downloaded(path, ok) => {
+                let name = path.as_ref().and_then(|p| p.file_name()).map(|n| n.to_string_lossy().into_owned());
+                match (ok, name) {
+                    (true, Some(n)) => self.toast(&format!("Загружено: {n}")),
+                    (true, None) => self.toast("Загрузка завершена"),
+                    (false, _) => self.toast("Загрузка не удалась или отменена"),
+                }
+            }
             UserEvent::External(urls) => {
                 self.window.set_minimized(false);
                 self.window.set_focus();
@@ -354,6 +368,7 @@ impl App {
     fn on_ui(&mut self, m: Msg) {
         match m {
             Msg::Ready => {
+                self.show();
                 self.push_config();
                 self.push_meta();
                 self.push_tabs();
@@ -450,12 +465,26 @@ impl App {
                     self.toast("Папка данных изменится после перезапуска");
                 }
             }
+            Msg::PickDownloadsDir => {
+                let mut d = rfd::FileDialog::new().set_title("Папка для загрузок");
+                if let Some(dir) = &self.downloads.borrow().dir {
+                    d = d.set_directory(dir);
+                }
+                if let Some(dir) = d.pick_folder() {
+                    let v = Value::String(dir.to_string_lossy().into_owned());
+                    self.edit_config(|e| e.set("general", "downloads_dir", &v));
+                }
+            }
             Msg::OpenPath { what } => {
                 let p = match what.as_str() {
                     "config" => self.paths.config.clone(),
                     "data" => self.paths.data.clone(),
                     "mods" => self.paths.mods.clone(),
                     "extensions" => self.paths.extensions.clone(),
+                    "downloads" => match self.downloads.borrow().dir.clone() {
+                        Some(d) => d,
+                        None => return win::open_uri("shell:Downloads"),
+                    },
                     _ => return,
                 };
                 win::open_path(&p);
@@ -643,7 +672,8 @@ impl App {
     }
 
     fn build_view(&mut self, id: u32, url: &str) -> Option<WebView> {
-        let (p1, p2, p3) = (self.proxy.clone(), self.proxy.clone(), self.proxy.clone());
+        let (p1, p2, p3, p4) = (self.proxy.clone(), self.proxy.clone(), self.proxy.clone(), self.proxy.clone());
+        let dl = self.downloads.clone();
         let mut b = WebViewBuilder::new_with_web_context(&mut self.ctx)
             .with_url(if url.is_empty() { "about:blank" } else { url })
             .with_bounds(rect(self.content))
@@ -657,6 +687,13 @@ impl App {
             })
             .with_on_page_load_handler(move |ev, _| {
                 let _ = p2.send_event(UserEvent::Loading(id, matches!(ev, PageLoadEvent::Started)));
+            })
+            .with_download_started_handler(move |_, path| {
+                let prefs = dl.borrow().clone();
+                choose_download_path(prefs, path)
+            })
+            .with_download_completed_handler(move |_, path, ok| {
+                let _ = p4.send_event(UserEvent::Downloaded(path, ok));
             })
             .with_new_window_req_handler(move |url, features| {
                 // Sized popups (sign-in windows) keep their opener; links become tabs.
@@ -682,10 +719,6 @@ impl App {
         };
         win::prepare_child(&view);
         win::attach_tab(&view, id, &self.proxy, &self.keymap);
-        if !self.cfg.general.downloads_dir.is_empty() {
-            let dir = crate::store::resolve(&self.paths.app, &self.cfg.general.downloads_dir);
-            win::set_downloads_dir(&view, &dir.to_string_lossy());
-        }
         Some(view)
     }
 
@@ -894,6 +927,7 @@ impl App {
             }
             Err(_) => (false, false),
         };
+        self.apply_downloads();
         self.apply_backdrop();
         self.push_config();
         self.push_meta();
@@ -901,6 +935,12 @@ impl App {
             // Interface scripts can only be swapped by reloading the interface.
             self.send(json!({"type": "reload_mods", "js": js_changed}));
         }
+    }
+
+    fn apply_downloads(&self) {
+        let g = &self.cfg.general;
+        let dir = (!g.downloads_dir.trim().is_empty()).then(|| crate::store::resolve(&self.paths.app, &g.downloads_dir));
+        *self.downloads.borrow_mut() = DownloadPrefs { dir, ask: g.ask_download };
     }
 
     /// Applies the window effect only when the theme actually changed (avoids flicker).
@@ -948,6 +988,19 @@ impl App {
     }
 
     // ── Lifetime ──────────────────────────────────────────────────────────
+
+    /// First paint: show the window, then do deferred start-up work.
+    fn show(&mut self) {
+        if self.shown {
+            return;
+        }
+        self.shown = true;
+        self.window.set_visible(true);
+        self.window.set_focus();
+        if self.cfg.extensions.enabled {
+            win::sync_extensions(&self.ui, &self.paths.extensions, &self.proxy);
+        }
+    }
 
     /// Freezes, then unloads, pages that stayed in the background.
     fn maintenance(&mut self) {
@@ -1040,6 +1093,7 @@ enum Msg {
     Set { section: String, key: String, value: Value },
     Engines { engines: Vec<Engine> },
     PickDataDir,
+    PickDownloadsDir,
     OpenPath { what: String },
     ReloadConfig,
     ClearHistory,
@@ -1050,6 +1104,52 @@ enum Msg {
 }
 
 // ── Helpers ──────────────────────────────────────────────────────────────
+
+#[derive(Clone, Default)]
+struct DownloadPrefs {
+    dir: Option<PathBuf>,
+    ask: bool,
+}
+
+/// Decides where a download goes: ask with a save dialog, the configured folder,
+/// or the engine's default. Returning false cancels the download.
+fn choose_download_path(prefs: DownloadPrefs, path: &mut PathBuf) -> bool {
+    let name = path.file_name().map(|n| n.to_string_lossy().into_owned());
+    if prefs.ask {
+        let mut d = rfd::FileDialog::new().set_title("Сохранить файл");
+        if let Some(dir) = prefs.dir.as_deref().or(path.parent()) {
+            d = d.set_directory(dir);
+        }
+        if let Some(n) = &name {
+            d = d.set_file_name(n);
+        }
+        return match d.save_file() {
+            Some(p) => {
+                *path = p;
+                true
+            }
+            None => false,
+        };
+    }
+    if let (Some(dir), Some(n)) = (prefs.dir, name) {
+        let _ = std::fs::create_dir_all(&dir);
+        *path = unique_path(dir.join(n));
+    }
+    true
+}
+
+/// `file.zip` → `file (1).zip` when the name is taken.
+fn unique_path(p: PathBuf) -> PathBuf {
+    if !p.exists() {
+        return p;
+    }
+    let stem = p.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
+    let ext = p.extension().map(|e| format!(".{}", e.to_string_lossy())).unwrap_or_default();
+    (1..1000)
+        .map(|i| p.with_file_name(format!("{stem} ({i}){ext}")))
+        .find(|c| !c.exists())
+        .unwrap_or(p)
+}
 
 fn rect((x, y, w, h, _): (f64, f64, f64, f64, f64)) -> Rect {
     Rect { position: LogicalPosition::new(x, y).into(), size: LogicalSize::new(w.max(1.0), h.max(1.0)).into() }

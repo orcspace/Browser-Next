@@ -17,7 +17,7 @@ toml = { version = "0.9", default-features = false, features = ["parse", "serde"
 toml_edit = "0.23"
 
 [target.'cfg(windows)'.dependencies]
-wry = { version = "0.58", default-features = false, features = ["os-webview"] }
+wry = { version = "0.58", default-features = false, features = ["os-webview", "devtools"] }
 tao = { version = "0.38", default-features = false, features = ["rwh_06"] }
 window-vibrancy = "0.8"
 webview2-com = "0.39"
@@ -37,7 +37,7 @@ windows = { version = "0.62", features = [
 ] }
 windows-core = "0.62"
 rfd = { version = "0.15", default-features = false }
-ureq = { version = "3", default-features = false, features = ["native-tls", "gzip"] }
+ureq = { version = "3", default-features = false, features = ["native-tls"] }
 base64 = "0.22"
 
 [build-dependencies]

@@ -29,6 +29,8 @@ pub enum UserEvent {
     Suggest(u64, Vec<String>),
     /// Installed extensions: (id, name, folder).
     Extensions(Vec<(String, String, String)>),
+    /// A download finished: file path (if known) and success.
+    Downloaded(Option<std::path::PathBuf>, bool),
     /// URLs handed over by a second launch (e.g. links from other apps).
     External(Vec<String>),
 }

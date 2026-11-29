@@ -55,7 +55,7 @@ default = "left"
 |---|---|
 | Всё окно | `#app` (классы `.collapsed`, `.fullscreen`, `.maximized`, `.overlaid`, `.has-page`) |
 | Боковая панель | `#sidebar` |
-| Верхняя строка панели | `#toolbar`, кнопки окна `#window-controls`, навигация `#nav-buttons` |
+| Верхняя строка панели | `#toolbar`, кнопки окна `#window-controls` (Mac) / `#window-controls-win` (Windows), навигация `#nav-buttons` |
 | Адресная строка | `#urlbar`, `#url-text`, `#url-secure` |
 | Закреплённые плитки | `#pinned`, плитка `.tile` (`.active`, `.unloaded`) |
 | Кнопка «Новая вкладка» | `#new-tab` |
@@ -73,16 +73,25 @@ default = "left"
 ```css
 /* Панель справа */
 #app { flex-direction: row-reverse; }
-#content { margin: var(--margin) 0 var(--margin) var(--margin); }
 
 /* Без кнопок окна и без адресной строки */
 #window-controls, #urlbar { display: none; }
 ```
 
 Переменные темы (берутся из конфига, их можно переопределить):
-`--bg`, `--bg-solid`, `--accent`, `--text`, `--muted`, `--faint`, `--hover`, `--active`,
-`--line`, `--panel`, `--sidebar-w`, `--sidebar-collapsed-w`, `--margin`, `--radius`, `--font`.
-Текущая тема: `html[data-style="transparent"]` или `html[data-style="dark"]`.
+
+| Переменная | Значение |
+|---|---|
+| `--gap` | единый отступ: края окна, между панелью и страницей, между блоками |
+| `--r`, `--r-in` | скругление страницы и внутренних элементов (вкладки, плитки, кнопки) |
+| `--inset` | внутренний отступ текста |
+| `--row-h`, `--btn` | высота вкладки и размер кнопки |
+| `--accent`, `--accent-soft`, `--accent-text` | акцентный цвет, его мягкий фон и цвет текста на нём |
+| `--bg`, `--bg-solid`, `--text`, `--muted`, `--faint`, `--hover`, `--active`, `--line`, `--panel` | цвета |
+| `--sidebar-w`, `--sidebar-collapsed-w`, `--font` | ширина панели и шрифт |
+
+Текущая тема: `html[data-style="transparent"]` или `html[data-style="dark"]`,
+кнопки окна: `html[data-controls="mac"]` или `html[data-controls="windows"]`.
 
 Настройки модов доступны в CSS:
 

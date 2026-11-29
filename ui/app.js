@@ -90,6 +90,14 @@ function hexA(hex, a) {
   return `rgba(${n(0)},${n(2)},${n(4)},${a})`;
 }
 
+function isLight(hex) {
+  const h = (hex || "").replace("#", "");
+  const [r, g, b] = [0, 2, 4].map((i) => parseInt(h.substr(i, 2), 16) || 0);
+  return 0.299 * r + 0.587 * g + 0.114 * b > 165;
+}
+
+const ACCENTS = ["#5e8f4e", "#3d8bfd", "#8b5cf6", "#e05297", "#f0643c", "#e8b339", "#2bb3a3", "#9aa0a6"];
+
 function applyConfig() {
   const c = S.config; if (!c) return;
   const a = c.appearance, r = document.documentElement.style;
@@ -97,11 +105,13 @@ function applyConfig() {
   r.setProperty("--bg", transparent ? hexA(a.background, Math.min(1, Math.max(0, a.opacity))) : a.background);
   r.setProperty("--bg-solid", a.background);
   r.setProperty("--accent", a.accent);
+  r.setProperty("--accent-text", isLight(a.accent) ? "#141414" : "#ffffff");
   r.setProperty("--sidebar-w", a.sidebar_width + "px");
   r.setProperty("--margin", a.content_margin + "px");
   r.setProperty("--radius", a.corner_radius + "px");
   if (a.font) r.setProperty("--font", `"${a.font}", "Segoe UI", system-ui, sans-serif`); else r.removeProperty("--font");
   document.documentElement.dataset.style = a.style;
+  document.documentElement.dataset.controls = a.window_controls === "windows" ? "windows" : "mac";
   reportBounds();
 }
 
@@ -509,11 +519,12 @@ function pageHtml(p, c) {
       ${field("Тема", "Прозрачная — размытие того, что под окном. Тёмная — сплошной фон.", seg(a.style, [["transparent", "Прозрачная"], ["dark", "Тёмная"]], 'data-set="appearance.style"'))}
       ${a.style === "transparent" ? field("Эффект", S.backdrop ? "" : "Эффект недоступен в этой версии Windows", seg(a.backdrop, [["acrylic", "Acrylic"], ["mica", "Mica"], ["tabbed", "Tabbed"]], 'data-set="appearance.backdrop"')) : ""}
       ${a.style === "transparent" ? field("Плотность оттенка", Math.round(a.opacity * 100) + "%", `<input type="range" min="0" max="1" step="0.05" value="${a.opacity}" data-set="appearance.opacity" data-num>`) : ""}
+      ${field("Акцентный цвет", "Активная вкладка, выделение в поиске, переключатели", `<div class="swatches">${ACCENTS.map((c) => `<button class="swatch${c.toLowerCase() === a.accent.toLowerCase() ? " on" : ""}" style="background:${c}" data-accent="${c}" title="${c}"></button>`).join("")}<input type="color" value="${esc(a.accent)}" data-set="appearance.accent" title="Свой цвет"></div>`)}
       ${field("Цвет фона", "", `<input type="color" value="${esc(a.background)}" data-set="appearance.background">`)}
-      ${field("Акцентный цвет", "", `<input type="color" value="${esc(a.accent)}" data-set="appearance.accent">`)}
+      ${field("Кнопки окна", "", seg(a.window_controls, [["mac", "Как в Mac"], ["windows", "Как в Windows"]], 'data-set="appearance.window_controls"'))}
       ${field("Ширина панели", "px", `<input type="number" min="160" max="480" value="${a.sidebar_width}" data-set="appearance.sidebar_width" data-num>`)}
-      ${field("Отступ вокруг страницы", "px", `<input type="number" min="0" max="40" value="${a.content_margin}" data-set="appearance.content_margin" data-num>`)}
-      ${field("Скругление углов страницы", "px", `<input type="number" min="0" max="30" value="${a.corner_radius}" data-set="appearance.corner_radius" data-num>`)}
+      ${field("Отступ", "px — один для всего: края окна, между панелью и страницей, между блоками", `<input type="number" min="0" max="40" value="${a.content_margin}" data-set="appearance.content_margin" data-num>`)}
+      ${field("Скругление", "px — страница; вкладки, плитки и кнопки чуть меньше", `<input type="number" min="0" max="30" value="${a.corner_radius}" data-set="appearance.corner_radius" data-num>`)}
       ${field("Схема сайтов", "", seg(a.site_theme, [["dark", "Тёмная"], ["light", "Светлая"], ["auto", "Как в системе"]], 'data-set="appearance.site_theme"'))}
       ${field("Шрифт интерфейса", "Пусто — системный", `<input type="text" value="${esc(a.font)}" data-set="appearance.font">`)}`;
     case "tabs": return `<h3>Вкладки</h3>
@@ -526,22 +537,24 @@ function pageHtml(p, c) {
         `${e.keyword === c.search.default ? '<span class="btn primary">По умолчанию</span>' : `<button class="btn" data-default="${esc(e.keyword)}">По умолчанию</button>`}
          <button class="icon" data-del-engine="${i}" title="Удалить">${svg("trash")}</button>`)).join("")}</div>
       <button class="btn" id="add-engine">${"Добавить поисковик"}</button>
-      <p style="color:var(--muted)">В поиске (Ctrl+T) введите ключевое слово и пробел — например <kbd>y</kbd> <kbd>␣</kbd> — и запрос уйдёт сразу в этот поисковик. Можно и так: <kbd>@youtube</kbd>.</p>`;
+      <p>В поиске (Ctrl+T) введите ключевое слово и пробел — например <kbd>y</kbd> <kbd>␣</kbd> — и запрос уйдёт сразу в этот поисковик. Можно и так: <kbd>@youtube</kbd>.</p>`;
     case "data": return `<h3>Данные</h3>
       ${field("Папка данных", `История, сессия, кэш, cookies и данные сайтов.<br><code>${esc(m.paths?.data || "")}</code>`,
-        `<button class="btn" data-cmd="pick_data_dir">Изменить…</button><button class="btn" data-open="data">Открыть</button>`)}
+        `<div class="btns"><button class="btn" data-cmd="pick_data_dir">Изменить…</button><button class="btn" data-open="data">Открыть</button></div>`)}
       ${field("Перезапуск", "Нужен после смены папки данных.", `<button class="btn" data-cmd="restart">Перезапустить</button>`)}
-      ${field("Папка загрузок", "Пусто — системная «Загрузки»", `<input type="text" value="${esc(g.downloads_dir)}" data-set="general.downloads_dir">`)}
+      ${field("Папка загрузок", g.downloads_dir ? `<code>${esc(g.downloads_dir)}</code>` : "Системная папка «Загрузки»",
+        `<div class="btns"><button class="btn" data-cmd="pick_downloads_dir">Выбрать…</button><button class="btn" data-open="downloads">Открыть</button>${g.downloads_dir ? '<button class="btn" data-reset-downloads>Сбросить</button>' : ""}</div>`)}
+      ${field("Спрашивать, куда сохранять", "При каждой загрузке откроется окно выбора места и имени файла", sw(g.ask_download, 'data-toggle="general.ask_download"'))}
       ${field("История", "", `<button class="btn danger" data-cmd="clear_history">Очистить</button>`)}
       ${field("Браузер по умолчанию", m.defaultBrowser ? "QBrowser зарегистрирован в Windows. Выберите его в «Приложения по умолчанию»." : "Регистрирует QBrowser в Windows (только для вашей учётной записи) и открывает выбор браузера.",
-        m.defaultBrowser ? `<button class="btn primary" data-default-browser="1">Открыть выбор</button><button class="btn" data-default-browser="0">Убрать</button>` : `<button class="btn primary" data-default-browser="1">Сделать по умолчанию</button>`)}`;
+        m.defaultBrowser ? `<div class="btns"><button class="btn primary" data-default-browser="1">Открыть выбор</button><button class="btn" data-default-browser="0">Убрать</button></div>` : `<button class="btn primary" data-default-browser="1">Сделать по умолчанию</button>`)}`;
     case "mods": return `<h3>Моды</h3>
-      <p style="color:var(--muted)">Моды меняют весь интерфейс: расположение, цвета, скрытие элементов, новые кнопки и команды, а также стили и скрипты сайтов. Положите папку мода в <code>${esc(m.paths?.mods || "mods")}</code>. Как писать свои — docs/MODS.md.</p>
-      <div style="display:flex;gap:8px;margin-bottom:16px"><button class="btn" data-open="mods">Открыть папку модов</button><button class="btn" data-cmd="reload_config">Перезагрузить моды</button></div>
+      <p>Моды меняют весь интерфейс: расположение, цвета, скрытие элементов, новые кнопки и команды, а также стили и скрипты сайтов. Положите папку мода в <code>${esc(m.paths?.mods || "mods")}</code>. Как писать свои — docs/MODS.md.</p>
+      <div class="btns" style="margin-bottom:16px"><button class="btn" data-open="mods">Открыть папку модов</button><button class="btn" data-cmd="reload_config">Перезагрузить моды</button></div>
       ${(m.mods || []).map((md) => `<div class="card">
         ${field(`${md.name}${md.version ? "  " + md.version : ""}`, esc(md.description || "") + (md.author ? ` · ${esc(md.author)}` : ""), sw(md.enabled, `data-mod-toggle="${esc(md.id)}"`))}
         ${md.enabled ? (md.preferences || []).map((p) => modPrefField(md, p)).join("") : ""}
-      </div>`).join("") || '<p style="color:var(--muted)">Модов пока нет.</p>'}`;
+      </div>`).join("") || '<p>Модов пока нет.</p>'}`;
     case "extensions": {
       const pages = m.extensionPages || [];
       const rows = (m.extensions || []).map((x) => {
@@ -552,7 +565,7 @@ function pageHtml(p, c) {
       }).join("");
       return `<h3>Расширения</h3>
       ${field("Расширения включены", "Распакованные расширения Chrome/Edge из папки «extensions». Изменения — после перезапуска.", sw(c.extensions.enabled, 'data-toggle="extensions.enabled"'))}
-      <div style="display:flex;gap:8px;margin:12px 0 16px"><button class="btn" data-open="extensions">Открыть папку расширений</button><button class="btn" data-cmd="restart">Перезапустить</button></div>
+      <div class="btns" style="margin:12px 0 16px"><button class="btn" data-open="extensions">Открыть папку расширений</button><button class="btn" data-cmd="restart">Перезапустить</button></div>
       <div class="card">${rows || field("Нет установленных расширений", "Распакуйте расширение (папка с manifest.json) в папку «extensions». Папки, начинающиеся с «_», пропускаются.", "")}</div>`;
     }
     case "perf": return `<h3>Производительность</h3>
@@ -562,12 +575,12 @@ function pageHtml(p, c) {
       ${field("Инструменты разработчика (F12)", "", sw(pf.devtools, 'data-toggle="performance.devtools"'))}
       ${field("Аргументы движка", "Для опытных. После перезапуска.", `<input type="text" value="${esc(pf.extra_browser_args)}" data-set="performance.extra_browser_args">`)}`;
     case "keys": return `<h3>Горячие клавиши</h3>
-      <p style="color:var(--muted)">Формат: Ctrl+Shift+Alt+Клавиша. Пусто — отключить.</p>
+      <p>Формат: Ctrl+Shift+Alt+Клавиша. Пусто — отключить.</p>
       <div class="card">${Object.entries(c.keys).map(([k, v]) => field(KEY_NAMES[k] || k, k, `<input type="text" value="${esc(v)}" data-set="keys.${esc(k)}">`)).join("")}</div>`;
     case "about": return `<h3>QBrowser ${esc(m.version || "")}</h3>
-      ${field("Конфиг", `<code>${esc(m.paths?.config || "")}</code>`, `<button class="btn" data-open="config">Открыть</button><button class="btn" data-cmd="reload_config">Перечитать</button>`)}
+      ${field("Конфиг", `<code>${esc(m.paths?.config || "")}</code>`, `<div class="btns"><button class="btn" data-open="config">Открыть</button><button class="btn" data-cmd="reload_config">Перечитать</button></div>`)}
       ${field("Папка программы", `<code>${esc(m.paths?.app || "")}</code>`, "")}
-      <p style="color:var(--muted)">Портативный браузер: всё хранится в папке программы и в папке данных. Движок — Microsoft WebView2.</p>`;
+      <p>Портативный браузер: всё хранится в папке программы и в папке данных. Движок — Microsoft WebView2.</p>`;
   }
   return "";
 }
@@ -615,6 +628,8 @@ $("#settings").addEventListener("click", (e) => {
   if (t.dataset.defaultBrowser) return send("default_browser", { on: t.dataset.defaultBrowser === "1" });
   if (t.dataset.ext) return send("open_extension", { id: t.dataset.ext, page: t.dataset.page });
   if (t.id === "add-engine") return engineDialog();
+  if (t.dataset.accent) return set("appearance", "accent", t.dataset.accent);
+  if (t.dataset.resetDownloads != null) return set("general", "downloads_dir", "");
 });
 $("#settings").addEventListener("change", (e) => {
   const t = e.target;
